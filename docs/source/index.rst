@@ -100,6 +100,12 @@ atmospheric chemistry tools developed at
    developer_guide/adding_a_representation
    developer_guide/testing
 
+.. toctree::
+   :maxdepth: 1
+   :caption: Changelog
+
+   changelog
+
 Indices and tables
 ==================
 
