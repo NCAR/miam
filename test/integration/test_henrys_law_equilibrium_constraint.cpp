@@ -75,7 +75,7 @@ TEST(HenrysLawEquilibriumConstraintIntegration, GasPhaseDriverSingleInstance)
                            .SetCondensedSpecies(A_aq)
                            .SetSolvent(H2O)
                            .SetCondensedPhase(aqueous_phase)
-                           .SetHenrysLawConstant(HenrysLawConstant(HenrysLawConstantParameters{ .HLC_ref_ = HLC }))
+                           .SetHenrysLawConstant(HenrysLawConstant{ .HLC_ref_ = HLC })
                            .Build();
 
   // Mass conservation: [Precursor] + [A_g] + [A_aq] = total, A_g algebraic (global)
@@ -95,10 +95,9 @@ TEST(HenrysLawEquilibriumConstraintIntegration, GasPhaseDriverSingleInstance)
   model.AddConstraints(hl_constraint, mass_cons);
 
   // Build DAE solver with MICM gas-phase reaction + MIAM constraints
-  auto system = System(gas_phase);
   auto solver = CpuSolverBuilder<RosenbrockSolverParameters>(
                     RosenbrockSolverParameters::FourStageDifferentialAlgebraicRosenbrockParameters())
-                    .SetSystem(system)
+                    .SetGasPhase(gas_phase)
                     .SetReactions({ gas_rxn })
                     .AddExternalModel(model)
                     .SetIgnoreUnusedSpecies(true)
@@ -213,7 +212,7 @@ TEST(HenrysLawEquilibriumConstraintIntegration, MultipleInstances)
                            .SetCondensedSpecies(A_aq)
                            .SetSolvent(H2O)
                            .SetCondensedPhase(aqueous_phase)
-                           .SetHenrysLawConstant(HenrysLawConstant(HenrysLawConstantParameters{ .HLC_ref_ = HLC }))
+                           .SetHenrysLawConstant(HenrysLawConstant{ .HLC_ref_ = HLC })
                            .Build();
 
   double P0 = 1.0;
@@ -233,10 +232,9 @@ TEST(HenrysLawEquilibriumConstraintIntegration, MultipleInstances)
   auto model = Model{ .name_ = "AEROSOL", .representations_ = { small_drop, large_drop } };
   model.AddConstraints(hl_constraint, mass_cons);
 
-  auto system = System(gas_phase);
   auto solver = CpuSolverBuilder<RosenbrockSolverParameters>(
                     RosenbrockSolverParameters::FourStageDifferentialAlgebraicRosenbrockParameters())
-                    .SetSystem(system)
+                    .SetGasPhase(gas_phase)
                     .SetReactions({ gas_rxn })
                     .AddExternalModel(model)
                     .SetIgnoreUnusedSpecies(true)

@@ -32,7 +32,7 @@ namespace
     auto aqueous_phase = Phase{ "AQUEOUS", { { A }, { B }, { C }, { S } } };
     auto droplet = UniformSection{ "DROPLET", { aqueous_phase } };
 
-    auto rate = [k](const Conditions& conditions) { return k; };
+    auto rate = k;
     auto reaction = DissolvedReactionBuilder{}
                         .SetPhase(aqueous_phase)
                         .SetReactants({ A })
@@ -41,8 +41,8 @@ namespace
                         .SetRateConstant(rate)
                         .Build();
 
-    auto forward_rate = [k_f](const Conditions& conditions) { return k_f; };
-    auto reverse_rate = [k_r](const Conditions& conditions) { return k_r; };
+    auto forward_rate = k_f;
+    auto reverse_rate = k_r;
     auto reversible = DissolvedReversibleReaction{ { forward_rate }, { reverse_rate }, { B }, { C }, S, aqueous_phase };
 
     auto model = Model{ .name_ = "AEROSOL", .representations_ = { droplet } };
@@ -50,9 +50,8 @@ namespace
     model.AddProcesses({ reversible });
 
     Phase gas_phase{ "GAS", {} };
-    auto system = System(gas_phase);
     auto solver = CpuSolverBuilder<RosenbrockSolverParameters>(RosenbrockSolverParameters::ThreeStageRosenbrockParameters())
-                      .SetSystem(system)
+                      .SetGasPhase(gas_phase)
                       .AddExternalModel(model)
                       .SetIgnoreUnusedSpecies(true)
                       .Build();
@@ -122,7 +121,7 @@ TEST(KineticVsConstrained, DissolvedReversibleVsEquilibriumConstraint)
     auto aqueous_phase = Phase{ "AQUEOUS", { { A }, { B }, { C }, { S } } };
     auto droplet = UniformSection{ "DROPLET", { aqueous_phase } };
 
-    auto rate = [k](const Conditions& conditions) { return k; };
+    auto rate = k;
     auto reaction = DissolvedReactionBuilder{}
                         .SetPhase(aqueous_phase)
                         .SetReactants({ A })
@@ -131,8 +130,8 @@ TEST(KineticVsConstrained, DissolvedReversibleVsEquilibriumConstraint)
                         .SetRateConstant(rate)
                         .Build();
 
-    auto forward_rate = [k_f](const Conditions& conditions) { return k_f; };
-    auto reverse_rate = [k_r](const Conditions& conditions) { return k_r; };
+    auto forward_rate = k_f;
+    auto reverse_rate = k_r;
     auto reversible = DissolvedReversibleReaction{ { forward_rate }, { reverse_rate }, { B }, { C }, S, aqueous_phase };
 
     auto model = Model{ .name_ = "AEROSOL", .representations_ = { droplet } };
@@ -140,9 +139,8 @@ TEST(KineticVsConstrained, DissolvedReversibleVsEquilibriumConstraint)
     model.AddProcesses({ reversible });
 
     Phase gas_phase{ "GAS", {} };
-    auto system = System(gas_phase);
     auto solver = CpuSolverBuilder<RosenbrockSolverParameters>(RosenbrockSolverParameters::ThreeStageRosenbrockParameters())
-                      .SetSystem(system)
+                      .SetGasPhase(gas_phase)
                       .AddExternalModel(model)
                       .SetIgnoreUnusedSpecies(true)
                       .Build();
@@ -186,7 +184,7 @@ TEST(KineticVsConstrained, DissolvedReversibleVsEquilibriumConstraint)
     auto aqueous_phase = Phase{ "AQUEOUS", { { A }, { B }, { C }, { S } } };
     auto droplet = UniformSection{ "DROPLET", { aqueous_phase } };
 
-    auto rate = [k](const Conditions& conditions) { return k; };
+    auto rate = k;
     auto reaction = DissolvedReactionBuilder{}
                         .SetPhase(aqueous_phase)
                         .SetReactants({ A })
@@ -201,7 +199,7 @@ TEST(KineticVsConstrained, DissolvedReversibleVsEquilibriumConstraint)
                      .SetProducts({ C })
                      .SetAlgebraicSpecies(C)
                      .SetSolvent(S)
-                     .SetEquilibriumConstant(EquilibriumConstant(EquilibriumConstantParameters{ .A_ = K_eq }))
+                     .SetEquilibriumConstant(EquilibriumConstant{ .A_ = K_eq })
                      .Build();
 
     auto mass_cons = LinearConstraintBuilder()
@@ -217,10 +215,9 @@ TEST(KineticVsConstrained, DissolvedReversibleVsEquilibriumConstraint)
     model.AddConstraints(equil, mass_cons);
 
     Phase gas_phase{ "GAS", {} };
-    auto system = System(gas_phase);
     auto solver = CpuSolverBuilder<RosenbrockSolverParameters>(
                       RosenbrockSolverParameters::FourStageDifferentialAlgebraicRosenbrockParameters())
-                      .SetSystem(system)
+                      .SetGasPhase(gas_phase)
                       .AddExternalModel(model)
                       .SetIgnoreUnusedSpecies(true)
                       .Build();
@@ -331,7 +328,7 @@ TEST(KineticVsConstrained, HenrysLawPhaseTransferVsEquilibriumConstraint)
                         .SetGasSpecies(A_g)
                         .SetCondensedSpecies(A_aq)
                         .SetSolvent(H2O)
-                        .SetHenrysLawConstant(HenrysLawConstant(HenrysLawConstantParameters{ .HLC_ref_ = HLC }))
+                        .SetHenrysLawConstant(HenrysLawConstant{ .HLC_ref_ = HLC })
                         .SetDiffusionCoefficient(D_g)
                         .SetAccommodationCoefficient(accommodation)
                         .Build();
@@ -339,9 +336,8 @@ TEST(KineticVsConstrained, HenrysLawPhaseTransferVsEquilibriumConstraint)
     auto model = Model{ .name_ = "AEROSOL", .representations_ = { droplet } };
     model.AddProcesses({ transfer });
 
-    auto system = System(gas_phase);
     auto solver = CpuSolverBuilder<RosenbrockSolverParameters>(RosenbrockSolverParameters::ThreeStageRosenbrockParameters())
-                      .SetSystem(system)
+                      .SetGasPhase(gas_phase)
                       .AddExternalModel(model)
                       .SetIgnoreUnusedSpecies(true)
                       .Build();
@@ -382,7 +378,7 @@ TEST(KineticVsConstrained, HenrysLawPhaseTransferVsEquilibriumConstraint)
                              .SetCondensedSpecies(A_aq)
                              .SetSolvent(H2O)
                              .SetCondensedPhase(aqueous_phase)
-                             .SetHenrysLawConstant(HenrysLawConstant(HenrysLawConstantParameters{ .HLC_ref_ = HLC }))
+                             .SetHenrysLawConstant(HenrysLawConstant{ .HLC_ref_ = HLC })
                              .Build();
 
     auto mass_cons = LinearConstraintBuilder()
@@ -395,8 +391,6 @@ TEST(KineticVsConstrained, HenrysLawPhaseTransferVsEquilibriumConstraint)
     auto model = Model{ .name_ = "AEROSOL", .representations_ = { droplet } };
     model.AddConstraints(hl_constraint, mass_cons);
 
-    auto system = System(gas_phase);
-
     // Need at least one differential variable — A_g and A_aq are both algebraic.
     // Create a dummy inert species to have a differential equation.
     // Actually, A_g is algebraic (mass conservation) and A_aq is algebraic (HL constraint).
@@ -404,11 +398,10 @@ TEST(KineticVsConstrained, HenrysLawPhaseTransferVsEquilibriumConstraint)
     // not converge well. Let's add a dummy inert gas species that doesn't participate.
     auto Inert = Species{ "Inert" };
     Phase gas_phase_with_inert{ "GAS", { { A_g }, { Inert } } };
-    auto system_with_inert = System(gas_phase_with_inert);
 
     auto solver = CpuSolverBuilder<RosenbrockSolverParameters>(
                       RosenbrockSolverParameters::FourStageDifferentialAlgebraicRosenbrockParameters())
-                      .SetSystem(system_with_inert)
+                      .SetGasPhase(gas_phase_with_inert)
                       .AddExternalModel(model)
                       .SetIgnoreUnusedSpecies(true)
                       .Build();

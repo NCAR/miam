@@ -255,7 +255,7 @@ namespace
                      .SetReactants({ sp.hso3m, sp.h2o2_aq })
                      .SetProducts({ sp.so2oohm, sp.h2o })
                      .SetSolvent(sp.h2o)
-                     .SetForwardRateConstant(EquilibriumConstant({ .A_ = c_H2O_M * (7.45e7 / 13.0), .C_ = 4430.0 }))
+                     .SetForwardRateConstant(VantHoffParameters{ .A_ = c_H2O_M * (7.45e7 / 13.0), .C_ = 4430.0 })
                      .SetEquilibriumConstant(EquilibriumConstant({ .A_ = 1725.0 }))
                      .Build();
 
@@ -264,9 +264,7 @@ namespace
                      .SetReactants({ sp.so2oohm, sp.hp })
                      .SetProducts({ sp.so4mm })
                      .SetSolvent(sp.h2o)
-                     .SetRateConstant(
-                         [](const Conditions& c) -> double
-                         { return c_H2O_M * 2.4e6 * std::exp(-4430.0 * (1.0 / c.temperature_ - 1.0 / 298.0)); })
+                     .SetRateConstant(VantHoffParameters{ c_H2O_M * 2.4e6, 4430.0, 298.0 })
                      .Build();
 
     auto rxn2 = DissolvedReactionBuilder()
@@ -274,9 +272,7 @@ namespace
                     .SetReactants({ sp.hso3m, sp.o3_aq })
                     .SetProducts({ sp.so4mm, sp.hp })
                     .SetSolvent(sp.h2o)
-                    .SetRateConstant(
-                        [](const Conditions& c) -> double
-                        { return c_H2O_M * 3.75e5 * std::exp(-5530.0 * (1.0 / c.temperature_ - 1.0 / 298.0)); })
+                    .SetRateConstant(VantHoffParameters{ c_H2O_M * 3.75e5, 5530.0, 298.0 })
                     .Build();
 
     auto rxn3 = DissolvedReactionBuilder()
@@ -284,9 +280,7 @@ namespace
                     .SetReactants({ sp.so3mm, sp.o3_aq })
                     .SetProducts({ sp.so4mm })
                     .SetSolvent(sp.h2o)
-                    .SetRateConstant(
-                        [](const Conditions& c) -> double
-                        { return c_H2O_M * 1.59e9 * std::exp(-5280.0 * (1.0 / c.temperature_ - 1.0 / 298.0)); })
+                    .SetRateConstant(VantHoffParameters{ c_H2O_M * 1.59e9, 5280.0, 298.0 })
                     .Build();
 
     auto model = Model{ .name_ = "CLOUD", .representations_ = { cloud } };
@@ -324,9 +318,7 @@ TEST(SolventRobustness, A1_DissolvedReaction_SolventSweep)
                    .SetReactants({ hso3m, o3_aq })
                    .SetProducts({ so4mm, hp })
                    .SetSolvent(h2o)
-                   .SetRateConstant(
-                       [](const Conditions& c) -> double
-                       { return c_H2O_M * 3.75e5 * std::exp(-5530.0 * (1.0 / c.temperature_ - 1.0 / 298.0)); })
+                   .SetRateConstant(VantHoffParameters{ c_H2O_M * 3.75e5, 5530.0, 298.0 })
                    .Build();
 
     // Mass-S: HSO3m + SO4mm = const
@@ -351,10 +343,9 @@ TEST(SolventRobustness, A1_DissolvedReaction_SolventSweep)
     model.AddConstraints(mass_S, charge);
 
     Phase dummy_gas{ "GAS", {} };
-    auto system = System(dummy_gas);
     auto solver = CpuSolverBuilder<RosenbrockSolverParameters>(
                       RosenbrockSolverParameters::FourStageDifferentialAlgebraicRosenbrockParameters())
-                      .SetSystem(system)
+                      .SetGasPhase(dummy_gas)
                       .AddExternalModel(model)
                       .SetIgnoreUnusedSpecies(true)
                       .Build();
@@ -411,7 +402,7 @@ TEST(SolventRobustness, A2_DissolvedReversibleReaction_SolventSweep)
                    .SetReactants({ hso3m, h2o2_aq })
                    .SetProducts({ so2oohm, h2o })
                    .SetSolvent(h2o)
-                   .SetForwardRateConstant(EquilibriumConstant({ .A_ = c_H2O_M * (7.45e7 / 13.0), .C_ = 4430.0 }))
+                   .SetForwardRateConstant(VantHoffParameters{ .A_ = c_H2O_M * (7.45e7 / 13.0), .C_ = 4430.0 })
                    .SetEquilibriumConstant(EquilibriumConstant({ .A_ = 1725.0 }))
                    .Build();
 
@@ -428,10 +419,9 @@ TEST(SolventRobustness, A2_DissolvedReversibleReaction_SolventSweep)
     model.AddConstraints(mass);
 
     Phase dummy_gas{ "GAS", {} };
-    auto system = System(dummy_gas);
     auto solver = CpuSolverBuilder<RosenbrockSolverParameters>(
                       RosenbrockSolverParameters::FourStageDifferentialAlgebraicRosenbrockParameters())
-                      .SetSystem(system)
+                      .SetGasPhase(dummy_gas)
                       .AddExternalModel(model)
                       .SetIgnoreUnusedSpecies(true)
                       .Build();
@@ -502,10 +492,9 @@ TEST(SolventRobustness, A3_DissolvedEquilibriumConstraint_SolventSweep)
     model.AddConstraints(eq_ka1, charge);
 
     Phase dummy_gas{ "GAS", {} };
-    auto system = System(dummy_gas);
     auto solver = CpuSolverBuilder<RosenbrockSolverParameters>(
                       RosenbrockSolverParameters::FourStageDifferentialAlgebraicRosenbrockParameters())
-                      .SetSystem(system)
+                      .SetGasPhase(dummy_gas)
                       .AddExternalModel(model)
                       .SetIgnoreUnusedSpecies(true)
                       .Build();
@@ -575,10 +564,9 @@ TEST(SolventRobustness, A4_HenrysLawConstraint_SolventSweep)
     auto model = Model{ .name_ = "CLOUD", .representations_ = { cloud } };
     model.AddConstraints(hl_so2, mass);
 
-    auto system = System(gas_phase);
     auto solver = CpuSolverBuilder<RosenbrockSolverParameters>(
                       RosenbrockSolverParameters::FourStageDifferentialAlgebraicRosenbrockParameters())
-                      .SetSystem(system)
+                      .SetGasPhase(gas_phase)
                       .AddExternalModel(model)
                       .SetIgnoreUnusedSpecies(true)
                       .Build();
@@ -672,10 +660,9 @@ TEST(SolventRobustness, A5_HLC_Plus_Dissociation_SolventSweep)
     auto model = Model{ .name_ = "CLOUD", .representations_ = { cloud } };
     model.AddConstraints(hl_so2, eq_ka1, mass_S, charge);
 
-    auto system = System(gas_phase);
     auto solver = CpuSolverBuilder<RosenbrockSolverParameters>(
                       RosenbrockSolverParameters::FourStageDifferentialAlgebraicRosenbrockParameters())
-                      .SetSystem(system)
+                      .SetGasPhase(gas_phase)
                       .AddExternalModel(model)
                       .SetIgnoreUnusedSpecies(true)
                       .Build();
@@ -823,10 +810,9 @@ TEST(SolventRobustness, A6_FullEquilibrium_SolventSweep)
     auto model = Model{ .name_ = "CLOUD", .representations_ = { cloud } };
     model.AddConstraints(hl_so2, hl_h2o2, hl_o3, eq_kw, eq_ka1, eq_ka2, mass_S, mass_H2O2, mass_O3, charge);
 
-    auto system = System(gas_phase);
     auto solver = CpuSolverBuilder<RosenbrockSolverParameters>(
                       RosenbrockSolverParameters::FourStageDifferentialAlgebraicRosenbrockParameters())
-                      .SetSystem(system)
+                      .SetGasPhase(gas_phase)
                       .AddExternalModel(model)
                       .SetIgnoreUnusedSpecies(true)
                       .Build();
@@ -896,10 +882,9 @@ TEST(SolventRobustness, B1_FullMechanism_StaticSweep)
     CamCloudSpecies sp;
     auto [model, cloud] = BuildCamCloudModel(sp);
 
-    auto system = System(sp.gas_phase);
     auto solver = CpuSolverBuilder<RosenbrockSolverParameters>(
                       RosenbrockSolverParameters::FourStageDifferentialAlgebraicRosenbrockParameters())
-                      .SetSystem(system)
+                      .SetGasPhase(sp.gas_phase)
                       .AddExternalModel(model)
                       .SetIgnoreUnusedSpecies(true)
                       .Build();
@@ -972,10 +957,9 @@ TEST(SolventRobustness, B2_DynamicEvaporation)
   CamCloudSpecies sp;
   auto [model, cloud] = BuildCamCloudModel(sp);
 
-  auto system = System(sp.gas_phase);
   auto solver = CpuSolverBuilder<RosenbrockSolverParameters>(
                     RosenbrockSolverParameters::FourStageDifferentialAlgebraicRosenbrockParameters())
-                    .SetSystem(system)
+                    .SetGasPhase(sp.gas_phase)
                     .AddExternalModel(model)
                     .SetIgnoreUnusedSpecies(true)
                     .Build();
@@ -1060,10 +1044,9 @@ TEST(SolventRobustness, B3_CloudFormation)
   CamCloudSpecies sp;
   auto [model, cloud] = BuildCamCloudModel(sp);
 
-  auto system = System(sp.gas_phase);
   auto solver = CpuSolverBuilder<RosenbrockSolverParameters>(
                     RosenbrockSolverParameters::FourStageDifferentialAlgebraicRosenbrockParameters())
-                    .SetSystem(system)
+                    .SetGasPhase(sp.gas_phase)
                     .AddExternalModel(model)
                     .SetIgnoreUnusedSpecies(true)
                     .Build();
@@ -1138,10 +1121,9 @@ TEST(SolventRobustness, C1_MixedColumn)
   CamCloudSpecies sp;
   auto [model, cloud] = BuildCamCloudModel(sp);
 
-  auto system = System(sp.gas_phase);
   auto solver = CpuSolverBuilder<RosenbrockSolverParameters>(
                     RosenbrockSolverParameters::FourStageDifferentialAlgebraicRosenbrockParameters())
-                    .SetSystem(system)
+                    .SetGasPhase(sp.gas_phase)
                     .AddExternalModel(model)
                     .SetIgnoreUnusedSpecies(true)
                     .Build();
@@ -1235,10 +1217,9 @@ TEST(SolventRobustness, C2_UniformColumn)
   CamCloudSpecies sp;
   auto [model, cloud] = BuildCamCloudModel(sp);
 
-  auto system = System(sp.gas_phase);
   auto solver = CpuSolverBuilder<RosenbrockSolverParameters>(
                     RosenbrockSolverParameters::FourStageDifferentialAlgebraicRosenbrockParameters())
-                    .SetSystem(system)
+                    .SetGasPhase(sp.gas_phase)
                     .AddExternalModel(model)
                     .SetIgnoreUnusedSpecies(true)
                     .Build();
@@ -1314,10 +1295,9 @@ TEST(SolventRobustness, C3_ExtremeContrast)
   CamCloudSpecies sp;
   auto [model, cloud] = BuildCamCloudModel(sp);
 
-  auto system = System(sp.gas_phase);
   auto solver = CpuSolverBuilder<RosenbrockSolverParameters>(
                     RosenbrockSolverParameters::FourStageDifferentialAlgebraicRosenbrockParameters())
-                    .SetSystem(system)
+                    .SetGasPhase(sp.gas_phase)
                     .AddExternalModel(model)
                     .SetIgnoreUnusedSpecies(true)
                     .Build();

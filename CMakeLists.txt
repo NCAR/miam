@@ -2,7 +2,7 @@
 # Preamble
 cmake_minimum_required(VERSION 3.24)
 
-project(miam VERSION 0.1.0
+project(miam VERSION 0.2.0
         LANGUAGES CXX
         DESCRIPTION "Model-Independent Aerosol Module"
         HOMEPAGE_URL "https://github.com/NCAR/miam")
@@ -35,6 +35,7 @@ option(MIAM_ENABLE_TESTS "Build the test suite" ON)
 option(MIAM_ENABLE_MEMCHECK "Enable memory checking in tests" OFF)
 option(MIAM_ENABLE_COVERAGE "Enable code coverage output" OFF)
 option(MIAM_BUILD_DOCS "Build the documentation" OFF)
+option(MIAM_ENABLE_KOKKOS "Enable Kokkos-backed matrix / solver support (propagates to MICM)" OFF)
 
 set(MIAM_INSTALL_INCLUDE_DIR ${CMAKE_INSTALL_INCLUDEDIR})
 set(MIAM_LIB_DIR ${PROJECT_BINARY_DIR}/${CMAKE_INSTALL_LIBDIR})

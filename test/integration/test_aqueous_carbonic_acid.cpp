@@ -123,12 +123,7 @@ namespace
     auto droplet = SingleMomentMode{ "DROPLET", { aqueous_phase }, 5.0e-6, 1.2 };
 
     // CO2(aq) + H2O <-> H+ + HCO3-  (same rate constants in both tests)
-    auto rxn1 = DissolvedReversibleReaction{ { [](const Conditions&) { return k1_f; } },
-                                             { [](const Conditions&) { return k1_r; } },
-                                             { CO2_aq },
-                                             { Hp, HCO3m },
-                                             H2O,
-                                             aqueous_phase };
+    auto rxn1 = DissolvedReversibleReaction{ { k1_f }, { k1_r }, { CO2_aq }, { Hp, HCO3m }, H2O, aqueous_phase };
 
     return CarbonicAcidSystem{
       .CO2_g = CO2_g,
@@ -244,26 +239,18 @@ TEST(AqueousCarbonicAcid, KineticODE)
                       .SetGasSpecies(sys.CO2_g)
                       .SetCondensedSpecies(sys.CO2_aq)
                       .SetSolvent(sys.H2O)
-                      .SetHenrysLawConstant(HenrysLawConstant(HenrysLawConstantParameters{ .HLC_ref_ = K_H }))
+                      .SetHenrysLawConstant(HenrysLawConstant{ .HLC_ref_ = K_H })
                       .SetDiffusionCoefficient(D_CO2)
                       .SetAccommodationCoefficient(alpha)
                       .Build();
 
   // HCO3- <-> H+ + CO3--  (full stiff rate; stable for pure-ODE Rosenbrock)
-  auto rxn2 = DissolvedReversibleReaction{ { [](const Conditions&) { return k2_f; } },
-                                           { [](const Conditions&) { return k2_r; } },
-                                           { sys.HCO3m },
-                                           { sys.Hp, sys.CO3mm },
-                                           sys.H2O,
-                                           sys.aqueous_phase };
+  auto rxn2 =
+      DissolvedReversibleReaction{ { k2_f }, { k2_r }, { sys.HCO3m }, { sys.Hp, sys.CO3mm }, sys.H2O, sys.aqueous_phase };
 
   // H2O <-> H+ + OH-  (H2O as reactant AND solvent gives correct Kw_miam)
-  auto rxn_w = DissolvedReversibleReaction{ { [](const Conditions&) { return kw_f; } },
-                                            { [](const Conditions&) { return kw_r; } },
-                                            { sys.H2O },
-                                            { sys.Hp, sys.OHm },
-                                            sys.H2O,
-                                            sys.aqueous_phase };
+  auto rxn_w =
+      DissolvedReversibleReaction{ { kw_f }, { kw_r }, { sys.H2O }, { sys.Hp, sys.OHm }, sys.H2O, sys.aqueous_phase };
 
   // -- Model --
   auto model = Model{ .name_ = "CARBONIC_ACID_ODE", .representations_ = { sys.droplet } };
@@ -271,13 +258,12 @@ TEST(AqueousCarbonicAcid, KineticODE)
   model.AddProcesses({ sys.rxn1, rxn2, rxn_w });
 
   // -- ODE Solver --
-  auto system = System(sys.gas_phase);
   auto ode_params = RosenbrockSolverParameters::ThreeStageRosenbrockParameters();
   ode_params.h_start_ = 1.0e-4;  // small initial step; Rosenbrock will grow it adaptively
   ode_params.h_max_ = 5.0;       // cap step size: k2_r*h_max ~3e13, acceptable for rtol=0.05
   ode_params.max_number_of_steps_ = 1000000;
   auto solver = CpuSolverBuilder<RosenbrockSolverParameters>(ode_params)
-                    .SetSystem(system)
+                    .SetGasPhase(sys.gas_phase)
                     .AddExternalModel(model)
                     .SetIgnoreUnusedSpecies(true)
                     .Build();
@@ -418,7 +404,7 @@ TEST(AqueousCarbonicAcid, DAEConstraints)
                            .SetProducts({ sys.Hp, sys.CO3mm })
                            .SetAlgebraicSpecies(sys.CO3mm)
                            .SetSolvent(sys.H2O)
-                           .SetEquilibriumConstant(EquilibriumConstant(EquilibriumConstantParameters{ .A_ = K2_miam }))
+                           .SetEquilibriumConstant(EquilibriumConstant{ .A_ = K2_miam })
                            .Build();
 
   // CO2(aq): Henry's Law equilibrium with CO2(g)
@@ -428,7 +414,7 @@ TEST(AqueousCarbonicAcid, DAEConstraints)
                            .SetGasSpecies(sys.CO2_g)
                            .SetCondensedSpecies(sys.CO2_aq)
                            .SetSolvent(sys.H2O)
-                           .SetHenrysLawConstant(HenrysLawConstant(HenrysLawConstantParameters{ .HLC_ref_ = K_H }))
+                           .SetHenrysLawConstant(HenrysLawConstant{ .HLC_ref_ = K_H })
                            .Build();
 
   // OH-: water autodissociation equilibrium
@@ -440,7 +426,7 @@ TEST(AqueousCarbonicAcid, DAEConstraints)
                            .SetProducts({ sys.Hp, sys.OHm })
                            .SetAlgebraicSpecies(sys.OHm)
                            .SetSolvent(sys.H2O)
-                           .SetEquilibriumConstant(EquilibriumConstant(EquilibriumConstantParameters{ .A_ = Kw_miam }))
+                           .SetEquilibriumConstant(EquilibriumConstant{ .A_ = Kw_miam })
                            .Build();
 
   // H+: charge balance  [H+] - [OH-] - [HCO3-] - 2[CO3--] = 0
@@ -459,13 +445,12 @@ TEST(AqueousCarbonicAcid, DAEConstraints)
   model.AddConstraints(hl_constraint, k2_constraint, kw_constraint, charge_balance);
 
   // -- DAE Solver --
-  auto system = System(sys.gas_phase);
   auto params = RosenbrockSolverParameters::FourStageDifferentialAlgebraicRosenbrockParameters();
   params.h_start_ = 1.0e-4;               // small initial step; Rosenbrock will grow it adaptively
   params.h_max_ = 1.0;                    // cap step size: k1_r*h_max ~1.3e7, well-conditioned in debug+release
   params.max_number_of_steps_ = 1000000;  // allow enough internal steps to cover 3000 s
   auto solver = CpuSolverBuilder<RosenbrockSolverParameters>(params)
-                    .SetSystem(system)
+                    .SetGasPhase(sys.gas_phase)
                     .AddExternalModel(model)
                     .SetIgnoreUnusedSpecies(true)
                     .Build();
