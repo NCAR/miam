@@ -160,7 +160,7 @@ namespace
   };
 
   // Build the full model (HLCs + equilibria + mass/charge + kinetics)
-  auto BuildCamCloudModel(CamCloudSpecies& sp, double min_halflife = 0.0)
+  auto BuildCamCloudModel(CamCloudSpecies& sp)
   {
     auto cloud = UniformSection{ "CLOUD", { sp.aqueous_phase } };
 
@@ -266,7 +266,6 @@ namespace
                      .SetProducts({ sp.so4mm })
                      .SetSolvent(sp.h2o)
                      .SetRateConstant(VantHoffParameters{ c_H2O_M * 2.4e6, 4430.0, 298.0 })
-                     .SetMinHalflife(min_halflife)
                      .Build();
 
     auto rxn2 = DissolvedReactionBuilder()
@@ -275,7 +274,6 @@ namespace
                     .SetProducts({ sp.so4mm, sp.hp })
                     .SetSolvent(sp.h2o)
                     .SetRateConstant(VantHoffParameters{ c_H2O_M * 3.75e5, 5530.0, 298.0 })
-                    .SetMinHalflife(min_halflife)
                     .Build();
 
     auto rxn3 = DissolvedReactionBuilder()
@@ -284,7 +282,6 @@ namespace
                     .SetProducts({ sp.so4mm })
                     .SetSolvent(sp.h2o)
                     .SetRateConstant(VantHoffParameters{ c_H2O_M * 1.59e9, 5280.0, 298.0 })
-                    .SetMinHalflife(min_halflife)
                     .Build();
 
     auto model = Model{ .name_ = "CLOUD", .representations_ = { cloud } };
@@ -1107,12 +1104,11 @@ TEST(SolventRobustness, B3_CloudFormation)
 
 // ────────────────────────────────────────────────────────────────────────
 // B4: Sudden water loss — cloud water set to exactly zero, then restored
-//     Rate capping (min_halflife = 1 s) on the oxidation reactions
 // ────────────────────────────────────────────────────────────────────────
 TEST(SolventRobustness, B4_SuddenWaterLoss)
 {
   CamCloudSpecies sp;
-  auto [model, cloud] = BuildCamCloudModel(sp, 1.0);
+  auto [model, cloud] = BuildCamCloudModel(sp);
   auto params = RosenbrockSolverParameters::FourStageDifferentialAlgebraicRosenbrockParameters();
   params.h_start_ = 0.01;
   params.max_number_of_steps_ = 200000;
