@@ -8,8 +8,7 @@ configure_file(version.hpp.in ${PROJECT_SOURCE_DIR}/include/miam/version.hpp @ON
 add_library(miam INTERFACE)
 add_library(musica::miam ALIAS miam)
 
-set_property(TARGET miam PROPERTY INTERFACE_CXX_STANDARD 20)
-set_property(TARGET miam PROPERTY INTERFACE_CXX_STANDARD_REQUIRED YES)
+target_compile_features(miam INTERFACE cxx_std_20)
 
 target_include_directories(miam
   INTERFACE
